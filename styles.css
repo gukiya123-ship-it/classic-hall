@@ -1,0 +1,659 @@
+/*!
+ * Classic Hall v1.0.0 — 클래식 명곡 (바흐부터 라벨까지)
+ * 순수 CSS. 빌드·프레임워크 없음. ClearDay 계열의 저자극 다크 + 세피아 테마.
+ */
+
+@font-face {
+  font-family: 'Pretendard';
+  src: url('./assets/fonts/Pretendard.subset.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gowun Batang';
+  src: url('./assets/fonts/GowunBatang-Regular.subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gowun Batang';
+  src: url('./assets/fonts/GowunBatang-Bold.subset.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ───────────── 테마 토큰 ───────────── */
+:root,
+html[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #070b09;
+  --bg-2: #0a110e;
+  --topbar-bg: rgba(7, 11, 9, .80);
+  --nav-bg: rgba(9, 14, 11, .90);
+  --mini-bg: rgba(15, 22, 19, .92);
+  --surface: #0f1613;
+  --surface-hi: #131c18;
+  --surface-2: #141e19;
+  --surface-3: #1c2a23;
+  --inset: #0a100d;
+  --line: rgba(190, 220, 205, .085);
+  --line-strong: rgba(190, 220, 205, .17);
+  --line-accent: rgba(156, 203, 178, .34);
+  --text: #e8efe9;
+  --text-2: #a4b3aa;
+  --text-3: #6d7d74;
+  --accent: #9ccbb2;
+  --accent-strong: #c2e4d3;
+  --accent-soft: rgba(156, 203, 178, .12);
+  --accent-shadow: rgba(130, 190, 160, .30);
+  --amber: #e5b877;
+  --amber-soft: rgba(229, 184, 119, .12);
+  --sky: #86b6d8;
+  --danger: #e08b7c;
+  --btn-ink: #07120d;
+  --hero-glow: rgba(110, 175, 145, .16);
+  --shadow: 0 24px 70px rgba(0, 0, 0, .5);
+  --shadow-soft: 0 10px 30px rgba(0, 0, 0, .22);
+  --sheet-bg: #101915;
+  --toast-bg: #1c2a23;
+  --toast-text: #e8efe9;
+  --backdrop: rgba(2, 5, 4, .62);
+  --grain-opacity: .035;
+  --vinyl-1: #141d19;
+  --vinyl-2: #060908;
+  --era-baroque: #e5b877;
+  --era-baroque-soft: rgba(229, 184, 119, .14);
+  --era-classical: #9ccbb2;
+  --era-classical-soft: rgba(156, 203, 178, .14);
+  --era-romantic: #e79c87;
+  --era-romantic-soft: rgba(231, 156, 135, .14);
+  --era-impressionist: #8fb9de;
+  --era-impressionist-soft: rgba(143, 185, 222, .14);
+}
+
+html[data-theme="sepia"] {
+  color-scheme: light;
+  --bg: #f4efe4;
+  --bg-2: #efe8d9;
+  --topbar-bg: rgba(244, 239, 228, .84);
+  --nav-bg: rgba(252, 248, 240, .93);
+  --mini-bg: rgba(255, 252, 246, .95);
+  --surface: #fdf9f1;
+  --surface-hi: #fffdf8;
+  --surface-2: #f6f0e4;
+  --surface-3: #ece4d4;
+  --inset: #efe8da;
+  --line: rgba(70, 58, 40, .10);
+  --line-strong: rgba(70, 58, 40, .19);
+  --line-accent: rgba(62, 107, 88, .34);
+  --text: #2b2923;
+  --text-2: #665f52;
+  --text-3: #968c7a;
+  --accent: #3e6b58;
+  --accent-strong: #2c5745;
+  --accent-soft: rgba(62, 107, 88, .10);
+  --accent-shadow: rgba(62, 107, 88, .22);
+  --amber: #a2681f;
+  --amber-soft: rgba(162, 104, 31, .11);
+  --sky: #3d7195;
+  --danger: #b4543f;
+  --btn-ink: #fbf7ee;
+  --hero-glow: rgba(120, 160, 130, .18);
+  --shadow: 0 24px 60px rgba(80, 60, 30, .14);
+  --shadow-soft: 0 10px 26px rgba(80, 60, 30, .07);
+  --sheet-bg: #fdf9f1;
+  --toast-bg: #2b2923;
+  --toast-text: #fbf7ee;
+  --backdrop: rgba(50, 40, 25, .38);
+  --grain-opacity: .02;
+  --vinyl-1: #2a2620;
+  --vinyl-2: #171410;
+  --era-baroque: #a2681f;
+  --era-baroque-soft: rgba(162, 104, 31, .13);
+  --era-classical: #356753;
+  --era-classical-soft: rgba(53, 103, 83, .12);
+  --era-romantic: #b4543f;
+  --era-romantic-soft: rgba(180, 84, 63, .12);
+  --era-impressionist: #3d7195;
+  --era-impressionist-soft: rgba(61, 113, 149, .12);
+}
+
+/* ───────────── 기본 ───────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.012em;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color .35s ease, color .35s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(900px 520px at 12% -8%, var(--hero-glow), transparent 62%),
+    radial-gradient(700px 460px at 100% 8%, rgba(134, 182, 216, .07), transparent 60%),
+    radial-gradient(600px 420px at 50% 110%, var(--accent-soft), transparent 65%);
+  opacity: .85;
+  transition: opacity .35s ease;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+input { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+img { display: block; max-width: 100%; }
+[hidden] { display: none !important; }
+
+.ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+
+/* ───────────── 상단 바 ───────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 14px 8px 16px;
+  background: var(--topbar-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; text-align: left; }
+.brand-mark { width: 34px; height: 34px; color: var(--accent); display: block; }
+.brand-mark svg { width: 100%; height: 100%; display: block; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-name { font-family: 'Gowun Batang', 'Pretendard', serif; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.brand-sub { font-size: 11px; color: var(--text-3); letter-spacing: .04em; }
+.top-actions { display: flex; align-items: center; gap: 6px; }
+
+.icon-btn {
+  width: 42px; height: 42px; border-radius: 14px;
+  display: grid; place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  transition: background-color .2s, color .2s, border-color .2s, transform .12s;
+}
+.icon-btn:active { transform: scale(.94); }
+.icon-btn:hover { color: var(--text); border-color: var(--line-strong); }
+
+#themeBtn .ico-sun { display: none; }
+html[data-theme="sepia"] #themeBtn .ico-sun { display: block; }
+html[data-theme="sepia"] #themeBtn .ico-moon { display: none; }
+
+/* ───────────── 뷰 ───────────── */
+#app { position: relative; z-index: 1; width: 100%; max-width: 600px; margin: 0 auto; }
+.view { display: none; padding: 0 16px calc(110px + env(safe-area-inset-bottom, 0px)); }
+.view.is-on { display: block; animation: viewIn .28s ease both; }
+body.has-track .view { padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px)); }
+@keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.hero { padding: 22px 2px 14px; }
+.hero-small { padding-bottom: 8px; }
+.eyebrow { font-size: 11.5px; letter-spacing: .18em; color: var(--accent); font-weight: 600; margin-bottom: 8px; }
+.hero-title {
+  font-family: 'Gowun Batang', 'Pretendard', serif;
+  font-size: clamp(25px, 7vw, 31px);
+  line-height: 1.28; font-weight: 700; letter-spacing: -.02em;
+  text-wrap: balance;
+}
+.hero-sub { margin-top: 8px; color: var(--text-2); font-size: 14px; }
+.hero-actions { display: flex; gap: 9px; margin-top: 16px; flex-wrap: wrap; }
+
+/* ───────────── 버튼 ───────────── */
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 46px; padding: 0 18px; border-radius: 16px;
+  background: var(--accent); color: var(--btn-ink);
+  font-weight: 700; font-size: 14.5px; letter-spacing: -.01em;
+  box-shadow: 0 8px 24px var(--accent-shadow);
+  transition: transform .12s, filter .2s;
+}
+.btn-primary:active { transform: scale(.97); }
+.btn-primary .ico { width: 19px; height: 19px; }
+.btn-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 46px; padding: 0 16px; border-radius: 16px;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--line-strong);
+  font-weight: 600; font-size: 14px;
+  transition: transform .12s, background-color .2s;
+}
+.btn-ghost:active { transform: scale(.97); }
+.btn-wide { width: 100%; }
+
+/* ───────────── 섹션 헤드 ───────────── */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; padding: 20px 2px 10px; }
+.section-head h2 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.section-meta { font-size: 11px; letter-spacing: .12em; color: var(--text-3); }
+
+/* ───────────── 기분별 덱 ───────────── */
+.deck-row {
+  display: flex; gap: 11px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 8px;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.deck-row::-webkit-scrollbar { display: none; }
+.deck-card {
+  flex: 0 0 258px; scroll-snap-align: start;
+  position: relative; overflow: hidden;
+  border-radius: 22px; padding: 16px 16px 14px;
+  background: linear-gradient(155deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-soft);
+  display: flex; flex-direction: column; gap: 8px;
+  text-align: left;
+}
+.deck-card::after {
+  content: ''; position: absolute; right: -40px; top: -50px; width: 150px; height: 150px; border-radius: 50%;
+  background: radial-gradient(circle, var(--deck-glow, var(--accent-soft)), transparent 68%);
+  pointer-events: none;
+}
+.deck-tag { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; color: var(--deck-color, var(--accent)); }
+.deck-name { font-family: 'Gowun Batang', 'Pretendard', serif; font-size: 20px; font-weight: 700; line-height: 1.25; }
+.deck-desc { font-size: 12.5px; color: var(--text-2); line-height: 1.45; min-height: 36px; }
+.deck-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.deck-faces { display: flex; align-items: center; flex: none; }
+.deck-face {
+  width: 30px; height: 30px; border-radius: 50%; overflow: hidden;
+  border: 2px solid var(--surface); margin-left: -8px; background: var(--surface-3);
+  display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--text-2);
+}
+.deck-face:first-child { margin-left: 0; }
+.deck-face img { width: 100%; height: 100%; object-fit: cover; }
+.deck-count { font-size: 11.5px; color: var(--text-3); margin-left: 6px; flex: 1; white-space: nowrap; }
+.deck-play {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; white-space: nowrap;
+  height: 34px; padding: 0 13px; border-radius: 12px;
+  background: var(--accent); color: var(--btn-ink); font-weight: 700; font-size: 12.5px;
+  box-shadow: 0 6px 16px var(--accent-shadow);
+}
+.deck-play .ico { width: 15px; height: 15px; }
+
+/* ───────────── 검색 · 칩 ───────────── */
+.search-wrap {
+  position: relative; display: flex; align-items: center;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px;
+  padding: 0 12px; height: 48px; margin-bottom: 11px;
+}
+.search-wrap:focus-within { border-color: var(--line-accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-ico { color: var(--text-3); width: 19px; height: 19px; }
+#searchInput {
+  flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none;
+  padding: 0 8px; font-size: 14.5px; -webkit-appearance: none; appearance: none;
+}
+#searchInput::placeholder { color: var(--text-3); }
+#searchInput::-webkit-search-cancel-button { display: none; }
+.search-clear { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; color: var(--text-3); }
+.search-clear .ico { width: 16px; height: 16px; }
+
+.chip-row { display: flex; gap: 7px; overflow-x: auto; margin: 0 -16px 6px; padding: 2px 16px 10px; scrollbar-width: none; }
+.chip-row::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; height: 36px; padding: 0 14px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line-strong);
+  color: var(--text-2); font-size: 13px; font-weight: 600; white-space: nowrap;
+  transition: background-color .2s, color .2s, border-color .2s;
+}
+.chip.is-on { background: var(--accent); color: var(--btn-ink); border-color: transparent; box-shadow: 0 6px 16px var(--accent-shadow); }
+.chip .chip-count { font-size: 11px; opacity: .7; margin-left: 4px; font-weight: 600; }
+
+/* ───────────── 곡 목록 ───────────── */
+.track-list { display: flex; flex-direction: column; gap: 2px; }
+.track-row {
+  display: flex; align-items: center; gap: 11px;
+  padding: 9px 6px 9px 8px; border-radius: 16px;
+  position: relative; transition: background-color .18s;
+}
+.track-row:hover { background: var(--surface-2); }
+.track-row.is-playing { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--line-accent); }
+.track-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; text-align: left; }
+.track-art {
+  width: 48px; height: 48px; border-radius: 14px; overflow: hidden; flex: none; position: relative;
+  background: var(--surface-3); display: grid; place-items: center;
+  box-shadow: 0 0 0 2px var(--era-ring, var(--line-strong));
+}
+.track-art img { width: 100%; height: 100%; object-fit: cover; }
+.track-art .mono { font-family: 'Gowun Batang', serif; font-weight: 700; font-size: 17px; color: var(--era-c, var(--accent)); }
+.track-eq { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: center; gap: 2px; padding-bottom: 12px; background: rgba(4, 8, 6, .58); }
+.track-row.is-playing .track-eq { display: flex; }
+.track-eq i { width: 3px; background: var(--accent-strong); border-radius: 2px; animation: eq .9s ease-in-out infinite; }
+.track-eq i:nth-child(2) { animation-delay: .15s; }
+.track-eq i:nth-child(3) { animation-delay: .3s; }
+.track-eq i:nth-child(4) { animation-delay: .45s; }
+@keyframes eq { 0%,100% { height: 5px; } 50% { height: 16px; } }
+.track-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.track-title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; }
+.track-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--text-3); flex: none; }
+.track-sub .sub-composer { color: var(--era-c, var(--text-2)); font-weight: 600; }
+.track-sub .sub-mood { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
+.track-side { display: flex; align-items: center; gap: 2px; flex: none; }
+.track-dur { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+.fav-btn { width: 38px; height: 38px; border-radius: 12px; background: transparent; border: 0; color: var(--text-3); display: grid; place-items: center; }
+.fav-btn .ico { width: 20px; height: 20px; }
+.fav-btn .ico-heart-on { display: none; }
+.fav-btn.is-on { color: var(--danger); }
+.fav-btn.is-on .ico-heart-on { display: block; }
+.fav-btn.is-on .ico-heart { display: none; }
+.fav-btn:active { transform: scale(.9); }
+
+.empty { padding: 34px 16px; text-align: center; }
+.empty-title { font-weight: 700; font-size: 15.5px; }
+.empty-sub { margin-top: 5px; color: var(--text-2); font-size: 13px; }
+
+/* ───────────── 시대 뱃지 · 작곡가 ───────────── */
+.era-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
+  color: var(--era-c, var(--accent));
+  background: var(--era-bg, var(--accent-soft));
+  border: 1px solid color-mix(in srgb, var(--era-c, var(--accent)) 30%, transparent);
+  white-space: nowrap;
+}
+[data-era="baroque"] { --era-c: var(--era-baroque); --era-bg: var(--era-baroque-soft); --era-ring: color-mix(in srgb, var(--era-baroque) 46%, transparent); --era-glow: var(--era-baroque-soft); }
+[data-era="classical"] { --era-c: var(--era-classical); --era-bg: var(--era-classical-soft); --era-ring: color-mix(in srgb, var(--era-classical) 46%, transparent); --era-glow: var(--era-classical-soft); }
+[data-era="romantic"] { --era-c: var(--era-romantic); --era-bg: var(--era-romantic-soft); --era-ring: color-mix(in srgb, var(--era-romantic) 46%, transparent); --era-glow: var(--era-romantic-soft); }
+[data-era="impressionist"] { --era-c: var(--era-impressionist); --era-bg: var(--era-impressionist-soft); --era-ring: color-mix(in srgb, var(--era-impressionist) 46%, transparent); --era-glow: var(--era-impressionist-soft); }
+
+.era-section { margin-top: 14px; }
+.era-head { display: flex; align-items: center; gap: 10px; padding: 8px 2px 10px; }
+.era-head .era-name { font-family: 'Gowun Batang', serif; font-size: 19px; font-weight: 700; }
+.era-head .era-en { font-size: 11.5px; color: var(--text-3); letter-spacing: .06em; }
+.era-head .era-bar { flex: 1; height: 1px; background: linear-gradient(90deg, var(--era-c), transparent); opacity: .45; }
+.era-head .era-n { font-size: 11.5px; color: var(--era-c); font-weight: 700; }
+
+.composer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.composer-card {
+  position: relative; overflow: hidden; text-align: left;
+  border-radius: 20px; background: var(--surface);
+  border: 1px solid var(--line-strong);
+  padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 3px;
+  transition: transform .14s, border-color .2s, background-color .2s;
+  box-shadow: var(--shadow-soft);
+}
+.composer-card:active { transform: scale(.975); }
+.composer-card:hover { border-color: var(--era-ring); }
+.composer-photo {
+  position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(160deg, var(--surface-3), var(--surface-2));
+  box-shadow: inset 0 0 0 1.5px var(--era-ring);
+  margin-bottom: 7px;
+}
+.composer-photo img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.86) contrast(1.02); }
+.composer-photo .mono {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: 'Gowun Batang', serif; font-weight: 700; font-size: 40px; color: var(--era-c);
+  background: radial-gradient(circle at 30% 20%, var(--era-bg), transparent 70%);
+}
+.composer-photo .era-badge { position: absolute; left: 7px; top: 7px; backdrop-filter: blur(8px); background: color-mix(in srgb, var(--bg) 62%, transparent); }
+.composer-name { font-family: 'Gowun Batang', 'Pretendard', serif; font-size: 16px; font-weight: 700; line-height: 1.22; letter-spacing: -.01em; }
+.composer-orig { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer-meta { font-size: 11.5px; color: var(--text-2); margin-top: 3px; }
+.composer-meta b { color: var(--era-c); font-weight: 700; }
+.composer-blurb { font-size: 12px; color: var(--text-2); line-height: 1.45; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 작곡가 상세 */
+.composer-back { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px 0 6px; margin: 12px 0 4px; border-radius: 14px; color: var(--text-2); font-weight: 600; font-size: 13.5px; background: var(--surface-2); border: 1px solid var(--line); }
+.composer-back .ico { width: 18px; height: 18px; }
+.composer-hero { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0 6px; }
+.composer-hero-photo { width: 112px; height: 112px; border-radius: 22px; overflow: hidden; flex: none; position: relative; box-shadow: 0 0 0 2px var(--era-ring), 0 12px 30px var(--shadow-soft); background: var(--surface-3); }
+.composer-hero-photo img { width: 100%; height: 100%; object-fit: cover; }
+.composer-hero-photo .mono { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Gowun Batang', serif; font-size: 36px; font-weight: 700; color: var(--era-c); }
+.composer-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.composer-hero-name { font-family: 'Gowun Batang', serif; font-size: 25px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+.composer-hero-orig { font-size: 12.5px; color: var(--text-2); }
+.composer-hero-facts { font-size: 12.5px; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.composer-hero-blurb { font-size: 14px; color: var(--text); line-height: 1.6; margin: 8px 2px 12px; }
+.composer-stats { display: flex; gap: 8px; margin: 0 0 12px; }
+.stat-box { flex: 1; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; padding: 9px 12px; }
+.stat-box b { display: block; font-size: 17px; font-weight: 700; color: var(--era-c); font-variant-numeric: tabular-nums; }
+.stat-box span { font-size: 11.5px; color: var(--text-3); }
+.composer-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+
+/* ───────────── 재생 화면 ───────────── */
+.empty-now { padding: 70px 16px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.empty-now-art { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--text-3); margin-bottom: 8px; }
+.empty-now-art .ico { width: 58px; height: 58px; }
+.empty-now .btn-primary { margin-top: 10px; }
+
+.now-wrap { padding-top: 12px; }
+.now-top { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 0; }
+.now-eyebrow { font-size: 11px; letter-spacing: .18em; color: var(--accent); font-weight: 700; }
+.now-top .fav-btn { width: 44px; height: 44px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.now-top .fav-btn .ico { width: 21px; height: 21px; }
+
+.vinyl-stage { position: relative; display: grid; place-items: center; padding: 6px 0 0; }
+.vinyl-glow { position: absolute; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, var(--era-glow, var(--accent-soft)) 0%, transparent 66%); filter: blur(6px); transition: background .4s; }
+.vinyl {
+  position: relative; width: min(58vw, 252px); aspect-ratio: 1 / 1; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #2a3530 0%, var(--vinyl-1) 26%, var(--vinyl-2) 70%);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, .48), inset 0 0 0 2px rgba(255, 255, 255, .05), 0 0 0 1px var(--line-strong);
+  display: grid; place-items: center;
+  will-change: transform;
+}
+.vinyl-grooves {
+  position: absolute; inset: 5%; border-radius: 50%;
+  background: repeating-radial-gradient(circle, rgba(255, 255, 255, .055) 0px, rgba(255, 255, 255, .055) 1px, transparent 1px, transparent 6px);
+  -webkit-mask: radial-gradient(circle, transparent 36%, #000 37%, #000 97%, transparent 98%);
+  mask: radial-gradient(circle, transparent 36%, #000 37%, #000 97%, transparent 98%);
+}
+.vinyl-art {
+  width: 47%; height: 47%; border-radius: 50%; overflow: hidden; position: relative; z-index: 1;
+  box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--era-ring, var(--line-strong));
+  background: var(--surface-3); display: grid; place-items: center;
+}
+.vinyl-art img { width: 100%; height: 100%; object-fit: cover; }
+.vinyl-art .mono { font-family: 'Gowun Batang', serif; font-size: 34px; font-weight: 700; color: var(--era-c); }
+.vinyl-hole { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); z-index: 2; box-shadow: 0 0 0 2px rgba(255, 255, 255, .1); }
+.vinyl.spinning { animation: spin 22s linear infinite; }
+.vinyl.spinning.paused { animation-play-state: paused; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.waveform { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 24px; margin-top: 6px; }
+.waveform i { display: block; width: 3px; border-radius: 2px; background: var(--era-c, var(--accent)); opacity: .55; height: 6px; transition: height .3s; }
+.waveform.is-on i { animation: wave 1.1s ease-in-out infinite; }
+@keyframes wave { 0%, 100% { height: 5px; opacity: .4; } 50% { height: 22px; opacity: .95; } }
+
+.now-meta { text-align: center; padding: 2px 8px 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.now-title { font-family: 'Gowun Batang', 'Pretendard', serif; font-size: clamp(22px, 6.4vw, 27px); font-weight: 700; line-height: 1.26; letter-spacing: -.02em; text-wrap: balance; margin-top: 2px; }
+.now-orig { font-size: 12.5px; color: var(--text-2); text-wrap: balance; }
+.now-work { font-size: 11.5px; color: var(--text-3); }
+
+.now-composer {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0 2px;
+  padding: 7px 10px 7px 8px; border-radius: 18px;
+  background: var(--surface); border: 1px solid var(--line-strong); text-align: left;
+}
+.now-composer-art { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 2px var(--era-ring); background: var(--surface-3); display: grid; place-items: center; }
+.now-composer-art img { width: 100%; height: 100%; object-fit: cover; }
+.now-composer-art .mono { font-family: 'Gowun Batang', serif; font-weight: 700; font-size: 15px; color: var(--era-c); }
+.now-composer-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.now-composer-text strong { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now-composer-text span { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now-composer > .ico { width: 18px; height: 18px; color: var(--text-3); }
+
+.progress-wrap { padding: 6px 2px 0; }
+.seek {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 26px; background: transparent; margin: 0; display: block; cursor: pointer;
+  --p: 0%;
+}
+.seek::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--era-c, var(--accent)) var(--p), var(--line-strong) var(--p)); }
+.seek::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--text); margin-top: -5px; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); border: 2px solid var(--era-c, var(--accent)); }
+.seek::-moz-range-track { height: 5px; border-radius: 3px; background: var(--line-strong); }
+.seek::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--era-c, var(--accent)); }
+.seek::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--text); border: 2px solid var(--era-c, var(--accent)); }
+.times { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; padding: 0 1px; }
+
+.controls { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px; }
+.ctrl-btn { width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; color: var(--text-2); transition: color .2s, background-color .2s, transform .12s; }
+.ctrl-btn .ico { width: 24px; height: 24px; }
+.ctrl-btn:active { transform: scale(.9); }
+.ctrl-btn.is-on { color: var(--era-c, var(--accent)); background: var(--era-glow, var(--accent-soft)); }
+.ctrl-btn.is-on::after { content: ''; position: absolute; }
+.ctrl-play {
+  width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  background: var(--accent); color: var(--btn-ink);
+  box-shadow: 0 14px 34px var(--accent-shadow);
+  transition: transform .12s;
+}
+.ctrl-play:active { transform: scale(.95); }
+.ctrl-play .ico { width: 32px; height: 32px; grid-area: 1 / 1; }
+.ctrl-play .ico-pause { display: none; }
+body.is-playing .ctrl-play .ico-play { display: none; }
+body.is-playing .ctrl-play .ico-pause { display: block; }
+.ctrl-loading { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(0, 0, 0, .18); border-top-color: var(--btn-ink); animation: spin .8s linear infinite; grid-area: 1 / 1; }
+.ctrl-play.is-loading .ico { visibility: hidden; }
+
+.now-extras { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+.pill-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 12px; border-radius: 13px;
+  background: var(--surface); border: 1px solid var(--line-strong); color: var(--text-2);
+  font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.pill-btn .ico { width: 16px; height: 16px; }
+.pill-btn.is-on { color: var(--era-c, var(--accent)); border-color: var(--line-accent); background: var(--era-glow, var(--accent-soft)); }
+.sleep-status { margin: 8px auto 0; text-align: center; font-size: 12.5px; color: var(--amber); font-weight: 600; }
+.now-hint { text-align: center; font-size: 11.5px; color: var(--text-3); margin-top: 8px; }
+
+/* ───────────── 보관함 ───────────── */
+.seg { display: flex; gap: 6px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; padding: 4px; margin: 6px 0 14px; }
+.seg-btn { flex: 1; height: 40px; border-radius: 12px; font-size: 13.5px; font-weight: 600; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.seg-btn span { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.seg-btn.is-on { background: var(--accent); color: var(--btn-ink); }
+.seg-btn.is-on span { background: rgba(0, 0, 0, .16); color: inherit; }
+
+.pl-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.pl-card { display: flex; align-items: center; gap: 12px; padding: 13px 12px 13px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-soft); }
+.pl-card-main { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.pl-card-name { font-family: 'Gowun Batang', serif; font-size: 17.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-card-meta { font-size: 12px; color: var(--text-3); }
+.pl-card .icon-btn { width: 40px; height: 40px; border-radius: 13px; }
+.pl-play { width: 42px; height: 42px; border-radius: 14px; background: var(--accent); color: var(--btn-ink); display: grid; place-items: center; box-shadow: 0 6px 16px var(--accent-shadow); flex: none; }
+.pl-play .ico { width: 19px; height: 19px; }
+
+#playlistDetail .pl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; }
+.pl-title { font-family: 'Gowun Batang', serif; font-size: 24px; font-weight: 700; margin: 8px 0 2px; }
+.pl-sub { font-size: 12.5px; color: var(--text-3); margin-bottom: 10px; }
+.pl-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+.pl-empty-note { font-size: 13px; color: var(--text-2); padding: 16px 4px; text-align: center; }
+
+.credits { margin-top: 26px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line-strong); overflow: hidden; }
+.credits summary { display: flex; align-items: center; gap: 8px; padding: 14px 14px; font-size: 13.5px; font-weight: 700; cursor: pointer; list-style: none; }
+.credits summary::-webkit-details-marker { display: none; }
+.credits summary .ico { width: 18px; height: 18px; color: var(--text-3); }
+.credits-body { padding: 0 14px 12px; }
+.credit-item { padding: 9px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--text-2); line-height: 1.5; }
+.credit-item b { color: var(--text); font-weight: 600; }
+.credit-item a { color: var(--accent); text-decoration: none; word-break: break-all; }
+.app-info { font-size: 11.5px; color: var(--text-3); text-align: center; line-height: 1.65; margin: 14px 0 6px; word-break: keep-all; }
+#view-now { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+
+/* ───────────── 미니 플레이어 · 하단 내비 ───────────── */
+.mini {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  width: min(100% - 20px, 580px); z-index: 45;
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 8px 7px 8px; border-radius: 20px;
+  background: var(--mini-bg); border: 1px solid var(--line-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(1.25); backdrop-filter: blur(20px) saturate(1.25);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .38);
+  overflow: hidden;
+  animation: miniIn .3s ease both;
+}
+@keyframes miniIn { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.mini-progress { position: absolute; left: 0; right: 0; top: 0; height: 2.5px; background: var(--line); }
+.mini-progress-fill { height: 100%; width: 0%; background: var(--era-c, var(--accent)); border-radius: 2px; transition: width .25s linear; }
+.mini-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; padding: 0; }
+.mini-art { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 2px var(--era-ring, var(--line-strong)); background: var(--surface-3); display: grid; place-items: center; }
+.mini-art img { width: 100%; height: 100%; object-fit: cover; }
+.mini-art .mono { font-family: 'Gowun Batang', serif; font-weight: 700; color: var(--era-c); font-size: 15px; }
+.mini-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.mini-title { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-composer { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-btn { width: 40px; height: 40px; border-radius: 13px; background: transparent; border: 0; color: var(--text); }
+.mini-btn .ico { width: 21px; height: 21px; }
+.mini-btn .ico-pause { display: none; }
+body.is-playing .mini-btn .ico-play { display: none; }
+body.is-playing .mini-btn .ico-pause { display: block; }
+
+.bottom-nav {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 50;
+  width: min(100%, 600px);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--nav-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.25); backdrop-filter: blur(20px) saturate(1.25);
+  border-top: 1px solid var(--line);
+}
+.nav-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 5px; border-radius: 14px; color: var(--text-3); font-size: 10.5px; font-weight: 600; transition: color .2s; }
+.nav-btn .ico { width: 23px; height: 23px; }
+.nav-btn.is-on { color: var(--accent); }
+.nav-btn.is-on span { color: var(--accent); }
+.nav-btn[data-tab="now"].is-playing .ico { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
+/* ───────────── 시트 · 토스트 ───────────── */
+.backdrop { position: fixed; inset: 0; z-index: 60; background: var(--backdrop); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fadeIn .2s ease both; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.sheet {
+  position: fixed; left: 50%; bottom: 0; z-index: 65;
+  width: min(100%, 600px); transform: translateX(-50%);
+  background: var(--sheet-bg);
+  border-radius: 26px 26px 0 0;
+  border: 1px solid var(--line-strong); border-bottom: 0;
+  padding: 8px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, .4);
+  animation: sheetUp .28s cubic-bezier(.2, .8, .2, 1) both;
+  max-height: 82dvh; overflow-y: auto;
+}
+@keyframes sheetUp { from { transform: translate(-50%, 30px); opacity: .4; } to { transform: translate(-50%, 0); opacity: 1; } }
+.sheet-handle { width: 38px; height: 4px; border-radius: 2px; background: var(--line-strong); margin: 2px auto 12px; }
+.sheet-title { font-family: 'Gowun Batang', serif; font-size: 21px; font-weight: 700; }
+.sheet-sub { font-size: 13px; color: var(--text-2); margin: 5px 0 14px; line-height: 1.5; }
+.sleep-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-bottom: 10px; }
+.sleep-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 13px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line-strong); text-align: left; }
+.sleep-opt b { font-size: 16px; font-weight: 700; }
+.sleep-opt span { font-size: 11.5px; color: var(--text-3); }
+.sleep-opt.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.text-input { width: 100%; height: 48px; border-radius: 15px; border: 1px solid var(--line-strong); background: var(--surface); padding: 0 14px; font-size: 15px; outline: none; }
+.text-input:focus { border-color: var(--line-accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.sheet-actions { display: flex; gap: 9px; margin-top: 14px; }
+.sheet-actions > * { flex: 1; }
+.add-list { display: flex; flex-direction: column; gap: 2px; max-height: 48dvh; overflow-y: auto; margin: 0 -6px; }
+.add-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 14px; text-align: left; width: 100%; }
+.add-row:hover { background: var(--surface-2); }
+.add-row .track-art { width: 40px; height: 40px; border-radius: 12px; }
+.add-row .track-info { flex: 1; }
+.add-check { width: 26px; height: 26px; border-radius: 9px; border: 1.5px solid var(--line-strong); display: grid; place-items: center; color: transparent; flex: none; }
+.add-row.is-in .add-check { background: var(--accent); border-color: transparent; color: var(--btn-ink); }
+.add-check .ico { width: 16px; height: 16px; stroke-width: 2.4; }
+.add-row.is-in .track-title { color: var(--text-2); }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  z-index: 80; max-width: min(92vw, 460px);
+  background: var(--toast-bg); color: var(--toast-text);
+  padding: 10px 16px; border-radius: 14px; font-size: 13px; font-weight: 600;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
+  animation: toastIn .22s ease both; text-align: center;
+}
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (min-width: 560px) {
+  .composer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
+}

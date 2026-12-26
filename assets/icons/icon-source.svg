@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="30%" cy="20%" r="95%">
+      <stop offset="0" stop-color="#18332b"/>
+      <stop offset="0.55" stop-color="#0b1512"/>
+      <stop offset="1" stop-color="#060a08"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6e0b0"/>
+      <stop offset="1" stop-color="#e0ac62"/>
+    </linearGradient>
+    <linearGradient id="sage" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9e8d8"/>
+      <stop offset="1" stop-color="#86b89e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <circle cx="256" cy="262" r="176" fill="none" stroke="#9ccbb2" stroke-opacity=".22" stroke-width="6"/>
+  <circle cx="256" cy="262" r="140" fill="none" stroke="#9ccbb2" stroke-opacity=".16" stroke-width="5"/>
+  <circle cx="256" cy="262" r="108" fill="#0e1b16" stroke="#9ccbb2" stroke-opacity=".38" stroke-width="4"/>
+  <path d="M112 414 V214 C112 130 176 78 256 78 C336 78 400 130 400 214 V414" fill="none" stroke="url(#sage)" stroke-opacity=".55" stroke-width="11" stroke-linecap="round"/>
+  <path d="M238 326 V176 L346 150 V302" fill="none" stroke="url(#gold)" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="213" cy="333" rx="35" ry="26" fill="url(#gold)" transform="rotate(-18 213 333)"/>
+  <ellipse cx="321" cy="309" rx="35" ry="26" fill="url(#gold)" transform="rotate(-18 321 309)"/>
+</svg>
