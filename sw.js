@@ -1,13 +1,13 @@
 /* Classic Hall Service Worker — 앱 셸 + 오프라인 음원 캐시(Range 요청 지원) */
-const VERSION = 'classic-hall-v2.0.0';
-const SHELL_CACHE = 'classic-hall-shell-2.0.0';
+const VERSION = 'classic-hall-v2.1.0';
+const SHELL_CACHE = 'classic-hall-shell-2.1.0';
 const AUDIO_CACHE = 'classic-hall-audio-v1';   // 앱 업데이트와 무관하게 보존되는 음원 캐시
 const PRECACHE = [
  './',
  './index.html',
- './styles.css?v=2.0.0',
- './app.js?v=2.0.0',
- './data.js?v=2.0.0',
+ './styles.css?v=2.1.0',
+ './app.js?v=2.1.0',
+ './data.js?v=2.1.0',
  './sw.js',
  './manifest.webmanifest',
  './assets/icons/icon-192.png',

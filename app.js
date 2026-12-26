@@ -51,7 +51,7 @@
   // ───────────── 오프라인 음원 캐시 (Cache Storage) ─────────────
   const offline = {
     urls: new Set(), bytes: new Map(), ready: false,
-    running: false, paused: false, fails: new Set(), lastError: '',
+    running: false, paused: false, fails: new Set(), lastError: '', yielded: false,
     get count() { let n = 0; for (const t of D.tracks) if (this.urls.has(t.url)) n++; return n; },
     get totalBytes() { let b = 0; for (const t of D.tracks) if (this.urls.has(t.url)) b += (this.bytes.get(t.url) || t.bytes || 0); return b; },
   };
@@ -70,17 +70,17 @@
     offline.ready = true;
   }
   function isOffline(t) { return offline.urls.has(t.url); }
-  async function cacheTrack(t) {
+  async function cacheTrack(t, signal) {
     if (!cacheAvailable()) throw new Error('no-cache-api');
     if (offline.urls.has(t.url)) return true;
-    const res = await fetch(t.url, { cache: 'no-store' });
+    const res = await fetch(t.url, { cache: 'no-store', signal: signal });
     if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'err'));
     const ct = res.headers.get('content-type') || '';
     if (ct.indexOf('audio') !== 0 && ct.indexOf('video') !== 0 && ct.indexOf('ogg') < 0) throw new Error('not-audio');
-    const buf = await res.clone().arrayBuffer();
+    const buf = await res.arrayBuffer();
     if (buf.byteLength < 20000) throw new Error('too-small');
     const cache = await openAudioCache();
-    await cache.put(t.url, new Response(buf, { status: 200, headers: { 'Content-Type': ct || 'audio/mpeg', 'Content-Length': String(buf.byteLength), 'Access-Control-Allow-Origin': '*' } }));
+    await cache.put(t.url, new Response(buf, { status: 200, headers: { 'Content-Type': ct || 'audio/mpeg', 'Content-Length': String(buf.byteLength), 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*' } }));
     offline.urls.add(t.url);
     offline.bytes.set(t.url, buf.byteLength);
     return true;
@@ -90,50 +90,98 @@
     if (!force && !S.autoOffline) { updateOfflineUI(); return; }
     const conn = navigator.connection || {};
     if (!force && conn.saveData) { offline.lastError = '데이터 절약 모드(saveData)라 자동 저장을 건너뛰었어요'; updateOfflineUI(); return; }
-    if (offline.running) { offline.paused = false; updateOfflineUI(); return; }
-    offline.running = true; offline.paused = false; offline.lastError = '';
+    if (offline.running) {
+      const wasPaused = offline.paused; offline.paused = false;
+      if (force) { offline.fails.clear(); offline.cooldownUntil = 0; offline.streak429 = 0; offline.lastError = ''; }
+      updateOfflineUI(); if (wasPaused) pumpOffline(); return;
+    }
+    offline.running = true; offline.paused = false; offline.lastError = ''; offline.yielded = false; offline.cooldownUntil = 0; offline.streak429 = 0;
     if (force) offline.fails.clear();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
     updateOfflineUI();
     setTimeout(pumpOffline, 50);
   }
-  let offlineCooldown = 0;
+  // ── 재생 우선 백그라운드 저장 ──
+  // 지금 듣는 곡 버퍼링이 항상 1순위다. 재생 중 버퍼가 부족하거나 끊김 직후에는 백그라운드 저장을 멈추고 양보하며,
+  // 다운로드는 항상 1곡씩만(동시성 1), 곡 사이 간격을 두고, 429가 나면 4→8→16→32→60초로 지수 백오프한다.
+  function startPump(delay) { setTimeout(pumpOffline, Math.max(0, delay == null ? 60 : delay)); }
   async function pumpOffline() {
-    if (!offline.running || offline.paused) { updateOfflineUI(); return; }
+    if (!offline.running || offline.paused) { offline.yielded = false; updateOfflineUI(); return; }
     if (!navigator.onLine) { offline.paused = true; offline.lastError = '오프라인 상태 — 연결되면 이어서 저장해요'; updateOfflineUI(); return; }
-    // 재생 중 버퍼링이 있으면 잠깐 양보(재생을 방해하지 않도록)
-    if (audio && !audio.paused && audio.readyState < 3) { setTimeout(pumpOffline, 700); return; }
-    const pending = D.tracks.filter((t) => !offline.urls.has(t.url) && !offline.fails.has(t.id));
-    if (!pending.length) {
-      offline.running = false; updateOfflineUI(); refreshOffMarks();
+    // 1) 재생이 네트워크를 아껴 써야 하면 잠시 양보 (지금 듣는 곡 버퍼링이 1순위)
+    if (Date.now() < net.yieldUntil || playbackNeedsNet()) {
+      if (!offline.yielded) { offline.yielded = true; updateOfflineUI(); }
+      startPump(700);
+      return;
+    }
+    if (offline.yielded) { offline.yielded = false; updateOfflineUI(); }
+    // 2) 429 백오프 중이면 대기
+    const coolLeft = (offline.cooldownUntil || 0) - Date.now();
+    if (coolLeft > 0) { startPump(Math.max(400, coolLeft)); return; }
+    // 3) 재생 중이면 '다음 곡' 하나만 먼저, 아니면 카탈로그 순서
+    const next = playingNow() ? upNextTrack() : null;
+    let t = null;
+    if (next && !offline.urls.has(next.url) && !offline.fails.has(next.id) && !offline.inflight) t = next;
+    if (!t) t = D.tracks.find((x) => !offline.urls.has(x.url) && !offline.fails.has(x.id) && x.id !== offline.inflight);
+    if (!t) {
+      if (offline.inflight) { startPump(500); return; }
+      offline.running = false; offline.yielded = false; updateOfflineUI(); refreshOffMarks();
       if (offline.count >= D.tracks.length) toast('오프라인 저장 완료 · ' + D.tracks.length + '곡');
       return;
     }
-    const batch = pending.slice(0, 2);
-    await Promise.all(batch.map(async (t) => {
-      try { await cacheTrack(t); }
-      catch (e) {
-        offline.fails.add(t.id);
-        const msg = String(e && e.message || e);
-        if (msg.indexOf('quota') >= 0 || msg.indexOf('QuotaExceeded') >= 0) { offline.paused = true; offline.lastError = '저장 공간이 부족해요 — 일부만 저장했어요'; }
-        else if (msg.indexOf('429') >= 0) { offlineCooldown = 3500; offline.lastError = '서버가 잠시 바쁩니다(429) — 조금 쉬었다가 이어서 저장할게요'; }
-      }
-    }));
-    if (!offline.paused) offline.lastError = '';
-    updateOfflineUI(); refreshOffMarks();
-    if (offline.running && !offline.paused) { const wait = offlineCooldown || 280; offlineCooldown = 0; setTimeout(pumpOffline, wait); }
+    // 4) 한 곡씩만 받는다
+    offline.inflight = t.id;
+    const ctrl = new AbortController();
+    net.ctrl = ctrl;
+    let ok = false;
+    try { await cacheTrack(t, ctrl.signal); ok = true; }
+    catch (e) {
+      const msg = String((e && e.message) || e);
+      if (e && e.name === 'AbortError') { /* 재생 양보로 중단 — 실패 아님 */ }
+      else if (msg.indexOf('quota') >= 0 || msg.indexOf('QuotaExceeded') >= 0) { offline.paused = true; offline.lastError = '저장 공간이 부족해요 — 일부만 저장했어요'; }
+      else if (msg.indexOf('429') >= 0) {
+        offline.streak429 = (offline.streak429 || 0) + 1;
+        const cool = Math.min(60000, 4000 * Math.pow(2, Math.min(4, offline.streak429 - 1)));
+        offline.cooldownUntil = Date.now() + cool;
+        offline.lastError = '서버가 잠시 바쁩니다(429) — ' + Math.round(cool / 1000) + '초 쉬었다가 이어서 저장할게요';
+      } else { offline.fails.add(t.id); }
+    } finally {
+      if (net.ctrl === ctrl) net.ctrl = null;
+      offline.inflight = null;
+    }
+    if (ok) { offline.streak429 = 0; offline.lastError = ''; refreshOffMarks(); }
+    updateOfflineUI();
+    if (!offline.running || offline.paused) return;
+    // 5) 곡 사이 휴식 — 재생 중이면 넉넉히(1.5초), 쉬는 중엔 짧게
+    let wait = playingNow() ? 1500 : 300;
+    if ((offline.cooldownUntil || 0) > Date.now()) wait = Math.max(wait, offline.cooldownUntil - Date.now());
+    startPump(wait);
   }
-  let silentBusy = false;
+  function upNextTrack() {
+    if (!S.queue.length || S.qi < 0) return null;
+    let nid = null;
+    if (S.qi + 1 < S.queue.length) nid = S.queue[S.qi + 1];
+    else if (S.repeat === 'all') nid = S.queue[0];
+    return nid ? trackById.get(nid) || null : null;
+  }
+  let silentBusy = false, silentCtrl = null;
   function cacheCurrentTrackSilently() {
-    // 재생 스트리밍을 방해하지 않도록 잠시 뒤, 한 곡씩만 조용히 캐시
+    // 재생 스트리밍과 대역폭을 다투지 않도록, 지금 곡이 끝까지 버퍼링되어 더 이상 네트워크를 쓰지 않게 된 뒤에만 한 곡만 조용히 캐시한다.
     if (silentBusy) return;
     const t = currentTrack();
     if (!t || isOffline(t) || !cacheAvailable() || !navigator.onLine) return;
     silentBusy = true;
     setTimeout(async () => {
-      try { if (!audio.paused && audio.readyState >= 2) { await cacheTrack(currentTrack() || t); updateOfflineUI(); refreshOffMarks(); } }
+      try {
+        const cur = currentTrack();
+        if (!cur || isOffline(cur) || !bufferedToEnd()) return;
+        if (playingNow() && playbackNeedsNet()) return;
+        const ctrl = new AbortController(); silentCtrl = ctrl;
+        await cacheTrack(cur, ctrl.signal);
+        updateOfflineUI(); refreshOffMarks();
+      }
       catch (e) {}
-      finally { silentBusy = false; }
+      finally { silentBusy = false; silentCtrl = null; }
     }, 2500);
   }
   async function clearOfflineCache() {
@@ -156,7 +204,10 @@
     sub.textContent = '저장됨 ' + n + ' / ' + total + '곡 · ' + fmtMB(offline.totalBytes);
     $('#offlineBar').style.width = (total ? (n / total * 100) : 0).toFixed(2) + '%';
     const st = $('#offlineStatus');
-    if (offline.running && !offline.paused) st.textContent = offline.lastError || ('오프라인 저장 중 · ' + n + ' / ' + total + '곡 · ' + fmtMB(offline.totalBytes));
+    if (offline.running && !offline.paused) {
+      if (offline.yielded && !offline.lastError) st.textContent = '재생 우선 — 저장을 잠시 양보했어요 · ' + n + ' / ' + total + '곡 · ' + fmtMB(offline.totalBytes);
+      else st.textContent = offline.lastError || ('오프라인 저장 중 · ' + n + ' / ' + total + '곡 · ' + fmtMB(offline.totalBytes));
+    }
     else if (offline.paused && offline.running) st.textContent = offline.lastError || ('일시정지됨 · ' + n + ' / ' + total + '곡');
     else if (n >= total) st.textContent = '모든 곡이 오프라인 저장 완료 — 비행기 모드에서도 들을 수 있어요';
     else st.textContent = offline.lastError || ('대기 중 · 아직 ' + (total - n) + '곡 남음');
@@ -207,6 +258,74 @@
   let errorStreak = 0;
   let pendingSeek = 0;
   let lastSave = 0;
+  // 재생 우선 네트워크 양보 상태
+  const net = { yieldUntil: 0, ctrl: null };
+  let playIntent = false;      // 사용자가 지금 재생을 원하는 상태인가
+  let stallSince = 0;          // 버퍼가 부족한 상태가 시작된 시각
+  let recoveries = 0;
+  let lastRecoveryAt = 0;
+
+  function bufferedAhead() {
+    try {
+      const ct = audio.currentTime || 0, b = audio.buffered;
+      for (let i = 0; i < b.length; i++) {
+        if (b.start(i) <= ct + 0.3 && b.end(i) > ct) return Math.max(0, b.end(i) - ct);
+      }
+    } catch (e) {}
+    return 0;
+  }
+  function bufferedToEnd() {
+    const d = audioDur(currentTrack());
+    if (!(d > 0)) return false;
+    return bufferedAhead() + (audio.currentTime || 0) >= d - 0.75;
+  }
+  function playingNow() { return !!S.trackId && !audio.paused && !audio.ended; }
+  function currentCached() { const t = currentTrack(); return !!(t && isOffline(t)); }
+  // 지금 재생이 네트워크를 써야 하고 아직 버퍼가 넉넉하지 않은가
+  function playbackNeedsNet() {
+    if (!playingNow()) return false;
+    if (currentCached()) return false;
+    if (bufferedToEnd()) return false;
+    return audio.readyState < 4 || bufferedAhead() < 25;
+  }
+  function abortBackground() {
+    if (net.ctrl) { try { net.ctrl.abort(); } catch (e) {} }
+    if (silentCtrl) { try { silentCtrl.abort(); } catch (e) {} }
+  }
+  // 백그라운드 저장을 즉시 멈추고 일정 시간 양보
+  function yieldBackground(ms) {
+    net.yieldUntil = Math.max(net.yieldUntil, Date.now() + (ms || 5000));
+    abortBackground();
+  }
+  function clearStallWatch() { stallSince = 0; }
+  // 버퍼가 부족한 상태(readyState<3)가 계속되면 감시 구간에서 복구를 시도한다
+  setInterval(() => {
+    if (!S.trackId || !playIntent || audio.paused || audio.ended) { stallSince = 0; return; }
+    if (audio.readyState >= 3) { stallSince = 0; return; }
+    const now = Date.now();
+    if (!stallSince) { stallSince = now; return; }
+    const limit = audio.readyState >= 2 ? 3500 : 8000;
+    if (now - stallSince >= limit) { stallSince = 0; recoverPlayback('watchdog'); }
+  }, 800);
+  // 끊김(stalled)이나 로드 오류 시: 백그라운드 다운로드를 끊고, 같은 위치에서 스트림을 다시 연다.
+  function recoverPlayback(reason) {
+    if (!S.trackId) return;
+    const t = currentTrack(); if (!t) return;
+    clearStallWatch();
+    if (recoveries >= 4) {
+      recoveries = 0; playIntent = false;
+      toast('네트워크가 불안정해 이 곡을 넘어갈게요');
+      if (S.queue.length > 1) nextTrack(true); else stopAtEnd();
+      return;
+    }
+    recoveries += 1; lastRecoveryAt = Date.now();
+    const pos = audio.currentTime || 0;
+    yieldBackground(6000);
+    try { audio.pause(); } catch (e) {}
+    pendingSeek = pos;
+    try { audio.load(); } catch (e) {}
+    doPlay();
+  }
 
   // ───────────── 유틸 ─────────────
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
@@ -507,21 +626,23 @@
     opts = opts || {};
     const t = trackById.get(id); if (!t) return;
     const sameTrack = S.trackId === id;
-    S.trackId = id; errorStreak = 0; resetOutputGain(); pendingSeek = opts.seekTo || 0;
+    S.trackId = id; errorStreak = 0; resetOutputGain(); pendingSeek = opts.seekTo || 0; clearStallWatch();
+    if (!sameTrack) recoveries = 0;
     if (!sameTrack || !audio.src) { audio.preload = opts.autoplay ? 'auto' : 'metadata'; audio.src = t.url; audio.load(); }
     try { audio.playbackRate = S.speed; } catch (e) {}
     document.body.classList.add('has-track');
     if (!sameTrack) { $('#seekRange').value = '0'; $('#miniBar').style.width = '0%'; $('#timeCur').textContent = '0:00'; }
     updateMiniVisibility(); updateNowUI(t, true); updateActiveRows();
-    if (opts.autoplay) doPlay();
+    if (opts.autoplay) doPlay(); else playIntent = false;
     if (S.tab === 'now') renderNowView();
     saveLast(true);
   }
   function doPlay() {
     try { audio.preload = 'auto'; } catch (e) {}
+    playIntent = true;
     const p = audio.play();
     if (p && p.catch) p.catch((err) => {
-      if (err && err.name === 'NotAllowedError') toast('한 번 더 누르면 재생을 시작해요');
+      if (err && err.name === 'NotAllowedError') { playIntent = false; toast('한 번 더 누르면 재생을 시작해요'); }
       else if (err && err.name !== 'AbortError') toast('재생을 시작하지 못했어요');
       syncPlayState();
     });
@@ -538,7 +659,7 @@
   function togglePlay() {
     if (!S.trackId) { playDeck(greeting().mood, true); return; }
     if (audio.paused || audio.ended) { if (audio.ended) audio.currentTime = 0; doPlay(); }
-    else audio.pause();
+    else { playIntent = false; audio.pause(); }
   }
   function nextTrack(auto) {
     if (!S.queue.length) return;
@@ -556,17 +677,21 @@
     let idx = S.qi - 1; if (idx < 0) idx = S.queue.length - 1;
     S.qi = idx; loadTrack(S.queue[S.qi], { autoplay: true });
   }
-  function stopAtEnd() { audio.pause(); try { audio.currentTime = 0; } catch (e) {} resetOutputGain(); syncPlayState(); updateProgressUI(); }
+  function stopAtEnd() { playIntent = false; clearStallWatch(); audio.pause(); try { audio.currentTime = 0; } catch (e) {} resetOutputGain(); syncPlayState(); updateProgressUI(); }
   function onEnded() {
-    if (S.sleep.mode === 'track') { try { audio.currentTime = 0; } catch (e) {} clearSleep(true); audio.pause(); syncPlayState(); toast('수면 타이머: 곡이 끝나 재생을 멈췄어요'); return; }
+    if (S.sleep.mode === 'track') { playIntent = false; try { audio.currentTime = 0; } catch (e) {} clearSleep(true); audio.pause(); syncPlayState(); toast('수면 타이머: 곡이 끝나 재생을 멈췄어요'); return; }
     if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} doPlay(); return; }
     nextTrack(true);
   }
   function onError() {
     if (!S.trackId) return;
-    errorStreak += 1; if (wa.gain) resetOutputGain();
-    if (errorStreak <= 3) { toast('이 곡을 불러오지 못했어요. 다음 곡으로 넘어갈게요'); if (S.queue.length > 1) nextTrack(true); else stopAtEnd(); }
-    else { toast('음원을 불러오지 못했어요. 인터넷 연결을 확인해 주세요'); stopAtEnd(); }
+    clearStallWatch();
+    if (wa.gain) resetOutputGain();
+    yieldBackground(6000);
+    if (playIntent && recoveries < 3) { recoverPlayback('error'); return; }
+    recoveries = 0; errorStreak += 1;
+    if (errorStreak <= 3) { playIntent = false; toast('이 곡을 불러오지 못했어요. 다음 곡으로 넘어갈게요'); if (S.queue.length > 1) nextTrack(true); else stopAtEnd(); }
+    else { playIntent = false; toast('음원을 불러오지 못했어요. 인터넷 연결을 확인해 주세요'); stopAtEnd(); }
   }
 
   // ───────────── 대기열 시작 ─────────────
@@ -643,6 +768,7 @@
   }
   function clearSleep(silent) { S.sleep = { mode: null, endsAt: 0 }; resetOutputGain(); syncSleepUI(); }
   function finishSleep() {
+    playIntent = false; clearStallWatch();
     audio.pause(); try { audio.currentTime = 0; } catch (e) {}
     resetOutputGain(); S.sleep = { mode: null, endsAt: 0 }; syncSleepUI(); syncPlayState(); updateProgressUI();
     toast('수면 타이머가 끝나 재생을 멈췄어요');
@@ -690,10 +816,10 @@
     const safe = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) {} };
     const resumeWa = () => { if (wa.ctx && wa.ctx.state === 'suspended') wa.ctx.resume().catch(() => {}); };
     safe('play', () => { resumeWa(); doPlay(); });
-    safe('pause', () => { audio.pause(); });
+    safe('pause', () => { playIntent = false; audio.pause(); });
     safe('previoustrack', () => { prevTrack(); });
     safe('nexttrack', () => { nextTrack(false); });
-    safe('stop', () => { audio.pause(); try { audio.currentTime = 0; } catch (e) {} });
+    safe('stop', () => { playIntent = false; audio.pause(); try { audio.currentTime = 0; } catch (e) {} });
     safe('seekbackward', (d) => { audio.currentTime = Math.max(0, audio.currentTime - ((d && d.seekOffset) || 10)); updateProgressUI(); });
     safe('seekforward', (d) => { audio.currentTime = Math.min(audioDur(currentTrack()), audio.currentTime + ((d && d.seekOffset) || 10)); updateProgressUI(); });
     safe('seekto', (d) => { if (d && typeof d.seekTime === 'number') { audio.currentTime = d.seekTime; updateProgressUI(); } });
@@ -701,12 +827,17 @@
   setMediaHandlers();
 
   // ───────────── 오디오 이벤트 ─────────────
-  audio.addEventListener('play', syncPlayState);
-  audio.addEventListener('pause', syncPlayState);
-  audio.addEventListener('playing', () => { errorStreak = 0; hideLoading(); syncPlayState(); });
-  audio.addEventListener('canplay', hideLoading);
-  audio.addEventListener('waiting', showLoading);
-  audio.addEventListener('stalled', showLoading);
+  audio.addEventListener('play', () => {
+    syncPlayState();
+    // 재생 시작·곡 전환 순간에는 백그라운드 저장을 끊고 버퍼링에 대역폭을 몰아준다
+    if (net.ctrl || silentCtrl) abortBackground();
+    net.yieldUntil = Math.max(net.yieldUntil, Date.now() + 3000);
+  });
+  audio.addEventListener('pause', () => { clearStallWatch(); syncPlayState(); });
+  audio.addEventListener('playing', () => { errorStreak = 0; clearStallWatch(); hideLoading(); syncPlayState(); });
+  audio.addEventListener('canplay', () => { hideLoading(); if (audio.readyState >= 3) clearStallWatch(); });
+  audio.addEventListener('waiting', () => { showLoading(); if (playIntent) net.yieldUntil = Math.max(net.yieldUntil, Date.now() + 6000); });
+  audio.addEventListener('stalled', () => { showLoading(); if (playIntent) net.yieldUntil = Math.max(net.yieldUntil, Date.now() + 6000); });
   audio.addEventListener('loadedmetadata', () => {
     if (pendingSeek > 0) {
       const d = audioDur(currentTrack());
@@ -716,7 +847,7 @@
     updateProgressUI(); updatePositionState();
   });
   audio.addEventListener('durationchange', updateProgressUI);
-  audio.addEventListener('timeupdate', () => { updateProgressUI(); const now = Date.now(); if (now - lastSave > 4000) { saveLast(); lastSave = now; } });
+  audio.addEventListener('timeupdate', () => { updateProgressUI(); const now = Date.now(); if (now - lastSave > 4000) { saveLast(); lastSave = now; } if (recoveries && now - lastRecoveryAt > 6000) recoveries = 0; });
   audio.addEventListener('seeked', () => { updateProgressUI(); updatePositionState(); });
   audio.addEventListener('ratechange', updatePositionState);
   audio.addEventListener('ended', onEnded);
@@ -1043,12 +1174,12 @@
   $('#autoOffToggle').addEventListener('click', () => {
     S.autoOffline = !S.autoOffline; store.set('ch_autooffline_v1', S.autoOffline);
     toast(S.autoOffline ? '자동 오프라인 저장 켜짐' : '자동 오프라인 저장 꺼짐');
-    if (S.autoOffline) startAutoDownload(false); else { offline.paused = true; }
+    if (S.autoOffline) startAutoDownload(false); else { offline.paused = true; offline.yielded = false; abortBackground(); }
     paintOfflineUI();
   });
   $('#offlinePause').addEventListener('click', () => {
     if (!offline.running) return;
-    offline.paused = !offline.paused; if (!offline.paused) { offline.lastError = ''; pumpOffline(); }
+    offline.paused = !offline.paused; if (!offline.paused) { offline.lastError = ''; offline.yielded = false; pumpOffline(); } else abortBackground();
     paintOfflineUI();
   });
   $('#offlineAll').addEventListener('click', () => { startAutoDownload(true); toast('전체 오프라인 저장을 시작해요'); });
@@ -1100,7 +1231,7 @@
     }
   }
 
-  window.__ch = { S: S, audio: audio, wa: wa, D: D, route: route, playDeck: playDeck, setSleep: setSleep, toggleFav: toggleFav, applyTheme: applyTheme, saveLast: saveLast, loadTrack: loadTrack, offline: offline, cacheTrack: cacheTrack, startAutoDownload: startAutoDownload, clearOfflineCache: clearOfflineCache, paintOfflineUI: paintOfflineUI, visibleTracks: visibleTracks };
+  window.__ch = { S: S, audio: audio, wa: wa, D: D, route: route, playDeck: playDeck, setSleep: setSleep, toggleFav: toggleFav, applyTheme: applyTheme, saveLast: saveLast, loadTrack: loadTrack, offline: offline, cacheTrack: cacheTrack, startAutoDownload: startAutoDownload, clearOfflineCache: clearOfflineCache, paintOfflineUI: paintOfflineUI, visibleTracks: visibleTracks, net: net, pumpOffline: pumpOffline, recoverPlayback: recoverPlayback, bufferedAhead: bufferedAhead, bufferedToEnd: bufferedToEnd, playbackNeedsNet: playbackNeedsNet, debug: () => ({ playIntent: playIntent, recoveries: recoveries, inflight: offline.inflight, yielded: offline.yielded, yieldUntil: net.yieldUntil, readyState: audio.readyState, bufferedAhead: bufferedAhead(), bufferedToEnd: bufferedToEnd(), needsNet: playbackNeedsNet(), streak429: offline.streak429 || 0, cooldownUntil: offline.cooldownUntil || 0 }) };
 
   init();
 })();
