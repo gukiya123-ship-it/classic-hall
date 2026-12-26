@@ -23,7 +23,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=1.0.0">
+  <link rel="stylesheet" href="./styles.css?v=2.0.0">
 </head>
 <body>
   <!-- SVG 아이콘 스프라이트 -->
@@ -54,6 +54,8 @@
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14"/><path d="M9.5 7V4.8h5V7"/><path d="M6.8 7l.9 12.2h8.6L17.2 7"/></symbol>
       <symbol id="i-list" viewBox="0 0 24 24"><path d="M4.5 7h10M4.5 12h10M4.5 17h6"/><path d="M16.8 15.4v-7l3.4 1"/><circle cx="15.4" cy="17.4" r="1.7"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.8 12.5l4.6 4.6L19.2 7.2"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
       <symbol id="i-note" viewBox="0 0 24 24"><path d="M9.5 17.6V6.2l8.4-2v11"/><ellipse cx="7.4" cy="17.8" rx="2.6" ry="2" fill="currentColor" stroke="none"/><ellipse cx="15.8" cy="15.8" rx="2.6" ry="2" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-violin" viewBox="0 0 24 24"><path d="M14.2 3.4 20.6 9.8"/><path d="M12.6 6.2c1.3-1.3 3.2-.5 3.4.8.1 1-.5 1.4-.2 2.3.5 1.4 2.4 1.8 2.4 4.1 0 2.7-2.2 5-5 5-2.3 0-2.7-1.9-4.1-2.4-.9-.3-1.3.3-2.3.2-1.3-.2-2.1-2.1-.8-3.4 1-1 2.2-.6 3.4-1.3 1-.6 1.6-1.5 1.9-2.6.3-1 .2-1.9 1.3-2.7Z"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.4"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></symbol>
@@ -85,7 +87,7 @@
       <div class="hero">
         <p class="eyebrow" id="heroEyebrow">GOOD EVENING</p>
         <h1 class="hero-title" id="heroTitle">오늘은 어떤 클래식이 좋을까요?</h1>
-        <p class="hero-sub">바흐부터 라벨까지, 20인의 작곡가 · 40곡의 명곡.</p>
+        <p class="hero-sub" id="heroSub">바흐부터 라벨까지, 39인의 작곡가 · 577곡의 명곡.</p>
         <div class="hero-actions">
           <button class="btn-primary" id="heroPlay">
             <svg class="ico"><use href="#i-play"/></svg><span id="heroPlayLabel">오늘의 추천 재생</span>
@@ -110,7 +112,9 @@
         <button id="searchClear" class="search-clear" hidden aria-label="검색어 지우기"><svg class="ico"><use href="#i-x"/></svg></button>
       </div>
       <div class="chip-row" id="filterChips" role="tablist" aria-label="기분 · 편성 필터"></div>
+      <div class="sort-row" id="sortRow" role="tablist" aria-label="정렬"></div>
       <div class="track-list" id="trackList"></div>
+      <button class="btn-ghost btn-wide load-more" id="loadMore" hidden><span id="loadMoreLabel">더 보기</span></button>
       <div class="empty" id="trackEmpty" hidden>
         <p class="empty-title">찾는 곡이 없어요</p>
         <p class="empty-sub">다른 검색어나 필터로 찾아보세요.</p>
@@ -196,7 +200,8 @@
         <div class="now-extras">
           <button class="pill-btn" id="btnSpeed" aria-label="재생 속도"><svg class="ico"><use href="#i-speed"/></svg><span id="speedLabel">1.0×</span></button>
           <button class="pill-btn" id="btnSleep" aria-label="수면 타이머"><svg class="ico"><use href="#i-timer"/></svg><span id="sleepLabel">수면 타이머</span></button>
-          <button class="pill-btn" id="btnAddPl" aria-label="플레이리스트에 추가"><svg class="ico"><use href="#i-plus"/></svg><span>담기</span></button>
+          <button class="pill-btn" id="btnAddPl" aria-label="모음집에 담기"><svg class="ico"><use href="#i-plus"/></svg><span>담기</span></button>
+          <button class="pill-btn" id="btnOffline" aria-label="오프라인 저장"><svg class="ico"><use href="#i-check"/></svg><span id="offlineLabel">저장</span></button>
         </div>
         <div class="sleep-status" id="sleepStatus" hidden></div>
         <p class="now-hint" id="nowHint">화면을 꺼도 재생과 잠금 화면 컨트롤이 계속돼요.</p>
@@ -209,14 +214,38 @@
         <div class="hero hero-small">
           <p class="eyebrow">LIBRARY</p>
           <h1 class="hero-title">보관함</h1>
-          <p class="hero-sub">좋아요한 곡과 나만의 플레이리스트.</p>
+          <p class="hero-sub">좋아요, 나만의 모음집, 그리고 오프라인 저장.</p>
         </div>
+
+        <section class="offcard" id="offlineCard" aria-label="오프라인 저장">
+          <div class="offcard-head">
+            <div>
+              <p class="eyebrow">OFFLINE</p>
+              <h2 class="offcard-title">오프라인 저장</h2>
+            </div>
+            <button class="switch" id="autoOffToggle" role="switch" aria-checked="true" aria-label="자동 오프라인 저장"><span></span></button>
+          </div>
+          <p class="offcard-sub" id="offlineSub">저장됨 0 / 577곡 · 0 MB</p>
+          <div class="offbar"><div class="offbar-fill" id="offlineBar"></div></div>
+          <p class="offcard-status" id="offlineStatus">준비 중…</p>
+          <div class="offcard-actions">
+            <button class="btn-ghost" id="offlinePause">일시정지</button>
+            <button class="btn-ghost" id="offlineAll">전체 저장</button>
+            <button class="btn-ghost" id="offlineClear">저장 비우기</button>
+          </div>
+          <p class="offcard-meta" id="offlineQuota"></p>
+        </section>
         <div class="seg" id="libSeg" role="tablist">
           <button class="seg-btn is-on" data-lib="fav" role="tab">좋아요 <span id="favCount">0</span></button>
-          <button class="seg-btn" data-lib="pl" role="tab">플레이리스트 <span id="plCount">0</span></button>
+          <button class="seg-btn" data-lib="pl" role="tab">모음집 <span id="plCount">0</span></button>
         </div>
 
         <div id="libFav">
+          <div class="smart-head">
+            <div class="smart-text"><h3>좋아요한 곡</h3><p id="favMeta">0곡</p></div>
+            <button class="btn-primary smart-btn" id="favPlay"><svg class="ico"><use href="#i-play"/></svg>전체 재생</button>
+            <button class="btn-ghost smart-btn" id="favShuffle"><svg class="ico"><use href="#i-shuffle"/></svg>셔플</button>
+          </div>
           <div class="track-list" id="favList"></div>
           <div class="empty" id="favEmpty" hidden>
             <p class="empty-title">아직 좋아요한 곡이 없어요</p>
@@ -225,11 +254,11 @@
         </div>
 
         <div id="libPl" hidden>
-          <button class="btn-primary btn-wide" id="newPlaylistBtn"><svg class="ico"><use href="#i-plus"/></svg><span>새 플레이리스트</span></button>
+          <button class="btn-primary btn-wide" id="newPlaylistBtn"><svg class="ico"><use href="#i-plus"/></svg><span>새 모음집 만들기</span></button>
           <div class="pl-cards" id="playlistCards"></div>
           <div class="empty" id="plEmpty" hidden>
-            <p class="empty-title">아직 플레이리스트가 없어요</p>
-            <p class="empty-sub">‘새 플레이리스트’로 공부용 · 밤용 모음을 만들어 보세요.</p>
+            <p class="empty-title">아직 모음집이 없어요</p>
+            <p class="empty-sub">‘새 모음집 만들기’로 공부용 · 밤용 모음을 만들어 보세요.</p>
           </div>
         </div>
       </div>
@@ -240,7 +269,7 @@
         <summary><svg class="ico"><use href="#i-info"/></svg><span>음원 출처 · 라이선스</span></summary>
         <div class="credits-body" id="creditsBody"></div>
       </details>
-      <p class="app-info">Classic Hall v1.0.0 · Wikimedia Commons의 퍼블릭 도메인 · CC 음원 40곡<br>음원 스트리밍에는 인터넷 연결이 필요해요.</p>
+      <p class="app-info">Classic Hall v2.0.0 · Wikimedia Commons 퍼블릭 도메인 · CC 음원 577곡<br>오프라인 저장하면 비행기 모드에서도 들을 수 있어요.</p>
     </section>
   </main>
 
@@ -287,20 +316,20 @@
     <button class="btn-ghost btn-wide" data-sleep="off">타이머 끄기</button>
   </div>
 
-  <div class="sheet" id="plNameSheet" hidden role="dialog" aria-label="새 플레이리스트">
+  <div class="sheet" id="plNameSheet" hidden role="dialog" aria-label="새 모음집">
     <div class="sheet-handle"></div>
-    <h3 class="sheet-title" id="plSheetTitle">새 플레이리스트</h3>
+    <h3 class="sheet-title" id="plSheetTitle">새 모음집</h3>
     <p class="sheet-sub">이름을 지어 주세요. (예: CPA 집중, 밤에 듣는 피아노)</p>
-    <input class="text-input" id="plNameInput" type="text" maxlength="30" placeholder="플레이리스트 이름" autocomplete="off">
+    <input class="text-input" id="plNameInput" type="text" maxlength="30" placeholder="모음집 이름" autocomplete="off">
     <div class="sheet-actions">
       <button class="btn-ghost" id="plNameCancel">취소</button>
       <button class="btn-primary" id="plNameSave">만들기</button>
     </div>
   </div>
 
-  <div class="sheet sheet-tall" id="addTrackSheet" hidden role="dialog" aria-label="곡 추가 · 담기">
+  <div class="sheet sheet-tall" id="addTrackSheet" hidden role="dialog" aria-label="모음집에 담기">
     <div class="sheet-handle"></div>
-    <h3 class="sheet-title" id="addSheetTitle">플레이리스트에 담기</h3>
+    <h3 class="sheet-title" id="addSheetTitle">모음집에 담기</h3>
     <p class="sheet-sub" id="addSheetSub"></p>
     <div class="add-list" id="addTrackList"></div>
     <div class="sheet-actions">
@@ -310,7 +339,7 @@
 
   <div class="toast" id="toast" hidden role="status"></div>
 
-  <script src="./data.js?v=1.0.0" defer></script>
-  <script src="./app.js?v=1.0.0" defer></script>
+  <script src="./data.js?v=2.0.0" defer></script>
+  <script src="./app.js?v=2.0.0" defer></script>
 </body>
 </html>
